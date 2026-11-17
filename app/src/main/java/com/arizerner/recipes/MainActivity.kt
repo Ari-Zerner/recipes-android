@@ -53,7 +53,7 @@ class MainActivity : ComponentActivity() {
         web.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean {
                 val u = req.url
-                if (u.scheme == "https" && u.host == HOST) return false
+                if (ours(u)) return false
                 try { startActivity(Intent(Intent.ACTION_VIEW, u)) } catch (_: Exception) { }   // other sites open in the browser
                 return true
             }
@@ -61,15 +61,16 @@ class MainActivity : ComponentActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() { if (web.canGoBack()) web.goBack() else finish() }
         })
-        web.loadUrl(intent?.data?.takeIf { it.host == HOST }?.toString() ?: "$ORIGIN/")
+        web.loadUrl(intent?.data?.takeIf { ours(it) }?.toString() ?: "$ORIGIN/")
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        intent.data?.takeIf { it.host == HOST }?.let { web.loadUrl(it.toString()) }
+        intent.data?.takeIf { ours(it) }?.let { web.loadUrl(it.toString()) }
     }
 
-    private fun fromOurSite(): Boolean = Uri.parse(web.url ?: "").host == HOST
+    private fun ours(u: Uri) = u.scheme == "https" && u.host == HOST
+    private fun fromOurSite(): Boolean = ours(Uri.parse(web.url ?: ""))
 
     inner class Bridge {
         /** Start a countdown in the phone's Clock app. Returns true if a Clock app took it. */
