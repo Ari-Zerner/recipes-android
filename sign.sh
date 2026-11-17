@@ -12,3 +12,12 @@ apksigner sign --ks /root/.config/recipes-android/recipes.keystore --ks-key-alia
 unset KEYSTORE_PASS
 apksigner verify "$OUT/Recipes-$R.apk"
 echo "$OUT/Recipes-$R.apk"
+# Also sign the Play bundle (AAB) with the same key, which Play uses as the upload key.
+if AAB=$(find "$OUT/in" -name '*.aab' | head -1) && [ -n "$AAB" ]; then
+  cp "$AAB" "$OUT/Recipes-$R.aab"
+  set -a; . /root/.config/recipes-android/keystore.env; set +a
+  jarsigner -keystore /root/.config/recipes-android/recipes.keystore -storepass:env KEYSTORE_PASS -keypass:env KEYSTORE_PASS \
+    -sigalg SHA256withRSA -digestalg SHA-256 "$OUT/Recipes-$R.aab" recipes >/dev/null
+  unset KEYSTORE_PASS
+  jarsigner -verify "$OUT/Recipes-$R.aab" >/dev/null && echo "$OUT/Recipes-$R.aab"
+fi
