@@ -12,5 +12,6 @@ D=../site/android; mkdir -p "$D"
 cp "$APK" "$D/Recipes.apk"
 printf '{"versionCode": %s, "versionName": "0.1.%s", "url": "https://recipes.arizerner.com/android/Recipes.apk"}\n' "$N" "$N" > "$D/latest.json"
 (cd ../site && vercel deploy --prod --yes >/dev/null 2>&1)
+for i in 1 2 3 4 5 6; do curl -fsS https://recipes.arizerner.com/android/Recipes.apk 2>/dev/null | cmp -s - "$APK" && break; sleep 5; done   # the CDN can lag a few seconds
 curl -fsS https://recipes.arizerner.com/android/Recipes.apk | cmp - "$APK"
 echo "published 0.1.$N ($APK)"
