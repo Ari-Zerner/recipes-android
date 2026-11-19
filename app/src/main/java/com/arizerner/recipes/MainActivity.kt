@@ -96,8 +96,8 @@ class MainActivity : ComponentActivity() {
             runOnUiThread {
                 if (!fromOurSite()) return@runOnUiThread
                 askNotifications()
-                Timers.start(this@MainActivity, seconds, label.take(60))
-                Toast.makeText(this@MainActivity, "⏱ ${label.take(40)}: started", Toast.LENGTH_SHORT).show()
+                Timers.start(this@MainActivity, seconds, label.take(140))
+                Toast.makeText(this@MainActivity, "⏱ ${label.substringBefore(" · ").take(50)}: started", Toast.LENGTH_SHORT).show()
             }
             return true
         }

@@ -141,7 +141,9 @@ object Timers {
     /** The running/paused notification: a live countdown with controls. */
     fun show(c: Context, t: T) {
         channels(c)
-        val b = NotificationCompat.Builder(c, RUN_CH).setSmallIcon(R.drawable.ic_timer).setContentTitle(t.label)
+        // Labels are "what · Recipe, step N" (from the page): the action as the title, the recipe underneath.
+        val b = NotificationCompat.Builder(c, RUN_CH).setSmallIcon(R.drawable.ic_timer).setContentTitle(t.label.substringBefore(" · "))
+            .setSubText(t.label.substringAfter(" · ", "").ifBlank { null })
             .setOngoing(true).setOnlyAlertOnce(true).setSilent(true).setCategory(NotificationCompat.CATEGORY_STOPWATCH)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setContentIntent(openPI(c, 2))
             .setSortKey(t.id.toString())
@@ -161,8 +163,8 @@ object Timers {
     /** The ringing notification for one timer (full-screen on a locked phone where Android allows it). */
     fun ringNote(c: Context, t: T): android.app.Notification {
         channels(c)
-        return NotificationCompat.Builder(c, RING_CH).setSmallIcon(R.drawable.ic_timer).setContentTitle("⏱ " + t.label)
-            .setContentText("Time's up").setCategory(NotificationCompat.CATEGORY_ALARM).setPriority(NotificationCompat.PRIORITY_MAX)
+        return NotificationCompat.Builder(c, RING_CH).setSmallIcon(R.drawable.ic_timer).setContentTitle("⏱ " + t.label.substringBefore(" · "))
+            .setContentText("Time's up" + t.label.substringAfter(" · ", "").let { if (it.isBlank()) "" else " · $it" }).setCategory(NotificationCompat.CATEGORY_ALARM).setPriority(NotificationCompat.PRIORITY_MAX)
             .setOngoing(true).setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setContentIntent(openPI(c, 3))
             .setFullScreenIntent(openPI(c, 4), true)
             .setUsesChronometer(true).setWhen(t.endAt)   // counts up: how long ago it went off
