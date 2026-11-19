@@ -1,12 +1,14 @@
 package com.arizerner.recipes
 
+import android.Manifest
 import android.annotation.SuppressLint
+import android.content.pm.PackageManager
+import android.os.Build
 import android.app.Activity
 import android.content.Intent
 import android.content.res.Configuration
 import android.net.Uri
 import android.os.Bundle
-import android.provider.AlarmClock
 import android.view.WindowManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
@@ -23,7 +25,7 @@ import androidx.core.view.WindowInsetsCompat
 /**
  * Recipes for Android: a thin shell around https://recipes.arizerner.com (Ari, keel-chat #recipes 2911: "build me a recipes
  * app with the integrated timer"). The pages come from the site; the shell adds what a web page can't do, offered to the
- * page as window.RecipesApp: start a timer in the phone's own Clock app (real ringing, lock-screen countdown) and keep the
+ * page as window.RecipesApp: run cooking timers of its own (exact alarms, lock-screen countdown, alarm-volume ringing, Timers.kt) and keep the
  * screen on while cooking.
  */
 class MainActivity : ComponentActivity() {
@@ -77,32 +79,39 @@ class MainActivity : ComponentActivity() {
         intent.data?.takeIf { ours(it) }?.let { web.loadUrl(it.toString()) }
     }
 
+    /** Timers live in notifications, which Android 13+ needs permission for; ask the first time one starts. */
+    private fun askNotifications() {
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 5)
+    }
+
     private fun ours(u: Uri) = u.scheme == "https" && u.host == HOST
     private fun fromOurSite(): Boolean = ours(Uri.parse(web.url ?: ""))
 
     inner class Bridge {
-        /** Start a countdown in the phone's Clock app. Returns true if a Clock app took it. */
+        /** Start one of the app's own timers (Timers.kt). Returns true so the page doesn't run its own. */
         @JavascriptInterface
         fun setTimer(seconds: Int, label: String): Boolean {
-            var ok = false
-            val latch = java.util.concurrent.CountDownLatch(1)
+            if (seconds !in 1..86399) return false
             runOnUiThread {
-                try {
-                    if (fromOurSite() && seconds in 1..86399) {
-                        startActivity(Intent(AlarmClock.ACTION_SET_TIMER).apply {
-                            putExtra(AlarmClock.EXTRA_LENGTH, seconds)
-                            putExtra(AlarmClock.EXTRA_MESSAGE, label.take(60))
-                            putExtra(AlarmClock.EXTRA_SKIP_UI, true)
-                        })
-                        Toast.makeText(this@MainActivity, "⏱ ${label.take(40)}: timer set", Toast.LENGTH_SHORT).show()
-                        ok = true
-                    }
-                } catch (_: Exception) {
-                    Toast.makeText(this@MainActivity, "No Clock app took the timer", Toast.LENGTH_LONG).show()
-                } finally { latch.countDown() }
+                if (!fromOurSite()) return@runOnUiThread
+                askNotifications()
+                Timers.start(this@MainActivity, seconds, label.take(60))
+                Toast.makeText(this@MainActivity, "⏱ ${label.take(40)}: started", Toast.LENGTH_SHORT).show()
             }
-            latch.await(2, java.util.concurrent.TimeUnit.SECONDS)
-            return ok
+            return true
+        }
+
+        /** The running timers, as JSON, for the page's timer bar. */
+        @JavascriptInterface
+        fun timers(): String = Timers.json(this@MainActivity)
+
+        /** pause | resume | add | cancel | stop */
+        @JavascriptInterface
+        fun timerAction(id: String, action: String) {
+            val n = id.toLongOrNull() ?: return
+            if (action !in setOf("pause", "resume", "add", "cancel", "stop")) return
+            runOnUiThread { if (fromOurSite()) Timers.act(this@MainActivity, n, action) }
         }
 
         /** Keep the screen on while cooking (a WebView has no Wake Lock API). */
