@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- Lets the app start a timer in the phone's Clock app (a normal permission, granted at install). -->
-    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
     <!-- The app's own timers (Ari 3543): exact alarms, a countdown notification, ringing at alarm volume. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
@@ -14,9 +12,6 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Self-update: installs newer builds of this same app, signed with the same key, from recipes.arizerner.com. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-    <queries>
-        <intent><action android:name="android.intent.action.SET_TIMER" /></intent>
-    </queries>
     <application
         android:label="Recipes"
         android:icon="@mipmap/ic_launcher"
