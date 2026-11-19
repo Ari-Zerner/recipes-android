@@ -1,0 +1,16 @@
+#!/bin/bash
+# Sign the latest successful CI build (or RUN) and publish it for the app's self-update: site/android/{Recipes.apk,latest.json},
+# then deploy the site. Installed apps pick it up next time they're opened and install it when Recipes goes to the background.
+set -euo pipefail
+cd "$(dirname "$0")"
+R=${1:-$(gh run list -R Ari-Zerner/recipes-android -L 1 --status success --json databaseId -q '.[0].databaseId')}
+APK=$(./sign.sh "$R" | grep '\.apk$' | tail -1)
+N=$(gh run view "$R" -R Ari-Zerner/recipes-android --json number -q .number)
+LIVE=$(curl -fsS https://recipes.arizerner.com/android/latest.json 2>/dev/null | python3 -c "import sys,json;print(json.load(sys.stdin)['versionCode'])" 2>/dev/null || echo 0)
+if [ "$N" -le "$LIVE" ]; then echo "refusing: versionCode $N is not higher than the live $LIVE" >&2; exit 1; fi
+D=../site/android; mkdir -p "$D"
+cp "$APK" "$D/Recipes.apk"
+printf '{"versionCode": %s, "versionName": "0.1.%s", "url": "https://recipes.arizerner.com/android/Recipes.apk"}\n' "$N" "$N" > "$D/latest.json"
+(cd ../site && vercel deploy --prod --yes >/dev/null 2>&1)
+curl -fsS https://recipes.arizerner.com/android/Recipes.apk | cmp - "$APK"
+echo "published 0.1.$N ($APK)"

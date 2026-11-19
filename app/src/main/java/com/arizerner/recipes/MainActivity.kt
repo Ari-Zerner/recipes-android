@@ -61,8 +61,16 @@ class MainActivity : ComponentActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() { if (web.canGoBack()) web.goBack() else finish() }
         })
-        web.loadUrl(intent?.data?.takeIf { ours(it) }?.toString() ?: "$ORIGIN/")
+        // Recreated (e.g. the system switched dark mode): stay on the same page.
+        if (savedInstanceState == null || web.restoreState(savedInstanceState) == null)
+            web.loadUrl(intent?.data?.takeIf { ours(it) }?.toString() ?: "$ORIGIN/")
     }
+
+    override fun onSaveInstanceState(outState: Bundle) { super.onSaveInstanceState(outState); web.saveState(outState) }
+
+    override fun onResume() { super.onResume(); web.onResume(); Updater.check(this) }
+    override fun onPause() { super.onPause(); web.onPause() }
+    override fun onStop() { super.onStop(); Updater.installIfReady(this) }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)

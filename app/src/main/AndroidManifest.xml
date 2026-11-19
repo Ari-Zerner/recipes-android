@@ -3,6 +3,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Lets the app start a timer in the phone's Clock app (a normal permission, granted at install). -->
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+    <!-- Self-update: installs newer builds of this same app, signed with the same key, from recipes.arizerner.com. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <queries>
         <intent><action android:name="android.intent.action.SET_TIMER" /></intent>
     </queries>
@@ -16,7 +18,7 @@
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTask"
-            android:configChanges="orientation|screenSize|uiMode|keyboardHidden">
+            android:configChanges="orientation|screenSize|keyboardHidden">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -28,5 +30,6 @@
                 <data android:scheme="https" android:host="recipes.arizerner.com" />
             </intent-filter>
         </activity>
+        <receiver android:name=".Updater$Result" android:exported="false" />
     </application>
 </manifest>
