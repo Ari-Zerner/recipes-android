@@ -114,6 +114,20 @@ class MainActivity : ComponentActivity() {
             runOnUiThread { if (fromOurSite()) Timers.act(this@MainActivity, n, action) }
         }
 
+        /** Open Android's share sheet (which has Copy) for a link on our own site. */
+        @JavascriptInterface
+        fun share(url: String, title: String) {
+            runOnUiThread {
+                if (!fromOurSite() || !ours(Uri.parse(url))) return@runOnUiThread
+                val send = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, url)
+                    putExtra(Intent.EXTRA_TITLE, title.take(140))
+                }
+                startActivity(Intent.createChooser(send, title.take(140)))
+            }
+        }
+
         /** Keep the screen on while cooking (a WebView has no Wake Lock API). */
         @JavascriptInterface
         fun keepAwake(on: Boolean) {
