@@ -10,5 +10,5 @@ git archive HEAD | tar -x -C "$W/src/recipes-android"
 cp ci/sandbox-build.sh "$W/src/"
 bigbox run --from recipes --on vercel --vcpus 4 --up "$W/src:/vercel/work" --down "/vercel/work/out:$W/out" \
   -- "VERSION_CODE=$N bash /vercel/work/sandbox-build.sh" >&2
-ls "$W"/out/recipes-unsigned.apk >/dev/null
-echo "$W/out/recipes-unsigned.apk $N"
+A=$(find "$W/out" -name recipes-unsigned.apk | head -1); [ -n "$A" ] || { echo "no APK came back" >&2; exit 1; }
+echo "$A $N"
