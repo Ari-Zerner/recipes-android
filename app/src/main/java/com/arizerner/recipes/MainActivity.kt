@@ -8,6 +8,7 @@ import android.app.Activity
 import android.content.Intent
 import android.content.res.Configuration
 import android.net.Uri
+import android.provider.AlarmClock
 import android.os.Bundle
 import android.view.WindowManager
 import android.webkit.JavascriptInterface
@@ -86,6 +87,16 @@ class MainActivity : ComponentActivity() {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 5)
     }
 
+    /** Hand a timer to the phone's Clock app (start only; the page can't see or control it). False if none takes it. */
+    private fun clockTimer(secs: Int, label: String): Boolean {
+        val i = Intent(AlarmClock.ACTION_SET_TIMER)
+            .putExtra(AlarmClock.EXTRA_LENGTH, secs)
+            .putExtra(AlarmClock.EXTRA_MESSAGE, label.substringBefore(" · "))
+            .putExtra(AlarmClock.EXTRA_SKIP_UI, true)
+        if (i.resolveActivity(packageManager) == null) return false
+        return try { startActivity(i); true } catch (_: Exception) { false }
+    }
+
     private fun ours(u: Uri) = u.scheme == "https" && u.host == HOST
     private fun fromOurSite(): Boolean = ours(Uri.parse(web.url ?: ""))
 
@@ -99,9 +110,13 @@ class MainActivity : ComponentActivity() {
                 if (!fromOurSite()) return@runOnUiThread
                 askNotifications()
                 val l = label.take(140)
-                val inAlarm = AlarmTimers.start(this@MainActivity, seconds, l, web.url?.takeIf { ours(Uri.parse(it)) }) != null
-                if (!inAlarm) Timers.start(this@MainActivity, seconds, l)
-                Toast.makeText(this@MainActivity, "⏱ ${label.substringBefore(" · ").take(50)}: started", Toast.LENGTH_SHORT).show()
+                // Ari, #alarm 8749: "Alarm first > fall back to clock app > fall back to recipes own timers"
+                val where = when {
+                    AlarmTimers.start(this@MainActivity, seconds, l, web.url?.takeIf { ours(Uri.parse(it)) }) != null -> ""
+                    clockTimer(seconds, l) -> " in Clock"
+                    else -> { Timers.start(this@MainActivity, seconds, l); "" }
+                }
+                Toast.makeText(this@MainActivity, "⏱ ${label.substringBefore(" · ").take(50)}: started$where", Toast.LENGTH_SHORT).show()
             }
             return true
         }
