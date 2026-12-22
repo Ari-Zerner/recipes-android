@@ -39,7 +39,8 @@ EOF
 for _ in $(seq 15); do [ "$(js 'location.host')" = '"recipes.arizerner.com"' ] && break; sleep 2; done
 check "the recipe page is open" '[ "$(js "location.host")" = "\"recipes.arizerner.com\"" ]'
 check "the page's bridge starts a timer" '[ "$(js "RecipesApp.setTimer(600, \"Simmer · Egg drop soup, step 3\")")" = true ]'
-sleep 3; notes running; shot running-unlocked
+sleep 3; notes running
+adb shell input keyevent KEYCODE_HOME; sleep 2; shot running-home   # status bar over the home screen: the chip
 
 check "its channel is normal importance and makes no sound" \
   'grep -qE "mId=.running-timers.*mImportance=3.*mSound=null" "$OUT/notifications-running.txt"'
@@ -56,10 +57,12 @@ adb shell input keyevent KEYCODE_SLEEP; sleep 2; adb shell input keyevent KEYCOD
 check "the lock screen is up" 'adb shell dumpsys window | grep -qiE "(KeyguardShowing|mShowingLockscreen|isKeyguardShowing)[=:] ?true"'
 shot running-lockscreen
 adb shell uiautomator dump /sdcard/lock.xml >/dev/null; adb pull /sdcard/lock.xml "$OUT/lockscreen.xml" >/dev/null
-check "the lock screen shows the timer" 'grep -q "Simmer" "$OUT/lockscreen.xml"'
+# The app shows over the lock screen while cooking (showWhenLocked), so it went home first; the match must be SystemUI's.
+check "the lock screen shows the timer" 'grep -oE "<node [^>]*text=\"Simmer\"[^>]*>" "$OUT/lockscreen.xml" | grep -q "package=\"com.android.systemui\""'
 adb shell locksettings set-disabled "${LK:-true}"; adb shell input keyevent KEYCODE_WAKEUP; adb shell wm dismiss-keyguard; sleep 2
 
 echo "== paused"
+adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 2
 ID=$(js 'JSON.parse(RecipesApp.timers())[0].id' | tr -d '"')
 js "RecipesApp.timerAction(\"$ID\", \"pause\")" >/dev/null; sleep 3; notes paused; shot paused
 check "a paused timer is still a Live Update" 'promoted paused'
