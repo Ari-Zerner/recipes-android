@@ -17,7 +17,7 @@ jobs:
         env:
           VERSION_CODE: ${{ github.run_number }}
           VERSION_NAME: 0.1.${{ github.run_number }}
-        run: gradle --no-daemon :app:assembleRelease :app:bundleRelease
+        run: gradle --no-daemon :app:assembleRelease :app:bundleRelease :app:assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: recipes-unsigned
@@ -25,3 +25,27 @@ jobs:
             app/build/outputs/apk/release/*.apk
             app/build/outputs/bundle/release/*.aab
           retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with: { name: debug, path: app/build/outputs/apk/debug/*.apk, retention-days: 14 }
+  # Timers on an API 36 emulator: lock screen, Live Update chip (ci/e2e.sh). Free on this public repo.
+  e2e:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: debug, path: apk }
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: '36.1'
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          script: bash ci/e2e.sh apk/app-debug.apk out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: e2e, path: out, retention-days: 14 }
