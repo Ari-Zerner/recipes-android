@@ -1,6 +1,7 @@
 package com.arizerner.recipes
 
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import org.json.JSONArray
@@ -23,10 +24,12 @@ object AlarmTimers {
         try { JSONArray(it) } catch (_: Exception) { null }
     }
 
-    /** Start a timer in Alarm; the new timer's id, or null to fall back. */
-    fun start(c: Context, secs: Int, label: String, link: String?): String? = call(c, "timer_start", Bundle().apply {
+    /** Start a timer in Alarm; the new timer's id, or null to fall back. [page] is the recipe page to reopen when
+     *  Ari taps the timer's notification in Alarm (sent as `open`, an intent URI to this app; Alarm 0.1.26+). */
+    fun start(c: Context, secs: Int, label: String, page: Uri?): String? = call(c, "timer_start", Bundle().apply {
         putInt("seconds", secs); putString("label", label)
-        if (link != null) putString("link", link)
+        if (page != null) putString("open",
+            Intent(Intent.ACTION_VIEW, page).setClassName(c.packageName, MainActivity::class.java.name).toUri(Intent.URI_INTENT_SCHEME))
     })?.getString("id")
 
     fun act(c: Context, id: String, action: String): Boolean =

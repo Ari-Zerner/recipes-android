@@ -112,7 +112,7 @@ class MainActivity : ComponentActivity() {
                 val l = label.take(140)
                 // Ari, #alarm 8749: "Alarm first > fall back to clock app > fall back to recipes own timers"
                 val where = when {
-                    AlarmTimers.start(this@MainActivity, seconds, l, web.url?.takeIf { ours(Uri.parse(it)) }) != null -> ""
+                    AlarmTimers.start(this@MainActivity, seconds, l, web.url?.let { Uri.parse(it) }?.takeIf { ours(it) }) != null -> ""
                     clockTimer(seconds, l) -> " in Clock"
                     else -> { Timers.start(this@MainActivity, seconds, l); "" }
                 }
