@@ -24,7 +24,8 @@ object Timers {
     // state: "run" (endAt = wall-clock ms when it's up), "pause" (left = ms remaining), "ring" (endAt = when it went off)
 
     private val ACTIONS = listOf("pause", "resume", "add", "cancel", "stop")
-    const val RUN_CH = "timers"
+    const val RUN_CH = "running-timers"   // default importance, silent: low ("silent") ones are hidden on the lock screen
+    private const val OLD_RUN_CH = "timers"
     const val RING_CH = "timer-ring"
     private const val PREFS = "timers"
 
@@ -128,8 +129,10 @@ object Timers {
 
     fun channels(c: Context) {
         val nm = c.getSystemService(NotificationManager::class.java)
+        nm.deleteNotificationChannel(OLD_RUN_CH)
         if (nm.getNotificationChannel(RUN_CH) == null)
-            nm.createNotificationChannel(NotificationChannel(RUN_CH, "Running timers", NotificationManager.IMPORTANCE_LOW).apply {
+            nm.createNotificationChannel(NotificationChannel(RUN_CH, "Running timers", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                setSound(null, null); enableVibration(false)
                 setShowBadge(false); lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC })
         if (nm.getNotificationChannel(RING_CH) == null)
             nm.createNotificationChannel(NotificationChannel(RING_CH, "Timer alarms", NotificationManager.IMPORTANCE_HIGH).apply {
@@ -146,6 +149,8 @@ object Timers {
             .setSubText(t.label.substringAfter(" · ", "").ifBlank { null })
             .setOngoing(true).setOnlyAlertOnce(true).setSilent(true).setCategory(NotificationCompat.CATEGORY_STOPWATCH)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setContentIntent(openPI(c, 2))
+            // Android 16+: ask to show as a Live Update (status-bar chip, top of the lock screen), like Clock's timers.
+            .addExtras(android.os.Bundle().apply { putBoolean("android.requestPromotedOngoing", true) })
             .setSortKey(t.id.toString())
         if (t.state == "run") {
             b.setUsesChronometer(true).setChronometerCountDown(true).setWhen(t.endAt).setShowWhen(true)
