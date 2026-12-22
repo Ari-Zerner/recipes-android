@@ -8,11 +8,9 @@ import android.app.Activity
 import android.content.Intent
 import android.content.res.Configuration
 import android.net.Uri
-import android.provider.AlarmClock
 import android.os.Bundle
 import android.view.WindowManager
 import android.webkit.JavascriptInterface
-import org.json.JSONArray
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -87,59 +85,33 @@ class MainActivity : ComponentActivity() {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 5)
     }
 
-    /** Hand a timer to the phone's Clock app (start only; the page can't see or control it). False if none takes it. */
-    private fun clockTimer(secs: Int, label: String): Boolean {
-        val i = Intent(AlarmClock.ACTION_SET_TIMER)
-            .putExtra(AlarmClock.EXTRA_LENGTH, secs)
-            .putExtra(AlarmClock.EXTRA_MESSAGE, label.substringBefore(" · "))
-            .putExtra(AlarmClock.EXTRA_SKIP_UI, true)
-        if (i.resolveActivity(packageManager) == null) return false
-        return try { startActivity(i); true } catch (_: Exception) { false }
-    }
-
     private fun ours(u: Uri) = u.scheme == "https" && u.host == HOST
     private fun fromOurSite(): Boolean = ours(Uri.parse(web.url ?: ""))
 
     inner class Bridge {
-        /** Start a timer: in Ari's Alarm app when it takes timers (AlarmTimers.kt), else the app's own (Timers.kt).
-         *  Returns true so the page doesn't run its own. */
+        /** Start one of the app's own timers (Timers.kt). Returns true so the page doesn't run its own. */
         @JavascriptInterface
         fun setTimer(seconds: Int, label: String): Boolean {
             if (seconds !in 1..86399) return false
             runOnUiThread {
                 if (!fromOurSite()) return@runOnUiThread
                 askNotifications()
-                val l = label.take(140)
-                // Ari, #alarm 8749: "Alarm first > fall back to clock app > fall back to recipes own timers"
-                val where = when {
-                    AlarmTimers.start(this@MainActivity, seconds, l, web.url?.let { Uri.parse(it) }?.takeIf { ours(it) }) != null -> ""
-                    clockTimer(seconds, l) -> " in Clock"
-                    else -> { Timers.start(this@MainActivity, seconds, l); "" }
-                }
-                Toast.makeText(this@MainActivity, "⏱ ${label.substringBefore(" · ").take(50)}: started$where", Toast.LENGTH_SHORT).show()
+                Timers.start(this@MainActivity, seconds, label.take(140))
+                Toast.makeText(this@MainActivity, "⏱ ${label.substringBefore(" · ").take(50)}: started", Toast.LENGTH_SHORT).show()
             }
             return true
         }
 
-        /** The running timers, as JSON, for the page's timer bar: the app's own (until they finish) plus Alarm's. */
+        /** The running timers, as JSON, for the page's timer bar. */
         @JavascriptInterface
-        fun timers(): String {
-            val own = JSONArray(Timers.json(this@MainActivity))
-            val alarm = AlarmTimers.json(this@MainActivity) ?: return own.toString()
-            for (i in 0 until alarm.length()) own.put(alarm.get(i))
-            return own.toString()
-        }
+        fun timers(): String = Timers.json(this@MainActivity)
 
-        /** pause | resume | add | cancel | stop, on one of the app's own timers or else one of Alarm's. */
+        /** pause | resume | add | cancel | stop */
         @JavascriptInterface
         fun timerAction(id: String, action: String) {
+            val n = id.toLongOrNull() ?: return
             if (action !in setOf("pause", "resume", "add", "cancel", "stop")) return
-            runOnUiThread {
-                if (!fromOurSite()) return@runOnUiThread
-                val n = id.toLongOrNull()
-                if (n != null && Timers.all(this@MainActivity).any { it.id == n }) Timers.act(this@MainActivity, n, action)
-                else AlarmTimers.act(this@MainActivity, id, action)
-            }
+            runOnUiThread { if (fromOurSite()) Timers.act(this@MainActivity, n, action) }
         }
 
         /** Open Android's share sheet (which has Copy) for a link on our own site. */

@@ -9,18 +9,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.VIBRATE" />
-    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Self-update: installs newer builds of this same app, signed with the same key, from recipes.arizerner.com. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-    <!-- Ari's Alarm app keeps timers when installed (AlarmTimers.kt); Android 11+ hides it without this. -->
-    <queries>
-        <package android:name="com.arizerner.alarm" />
-        <!-- Fallback when Alarm doesn't take timers: the phone's Clock app. -->
-        <intent>
-            <action android:name="android.intent.action.SET_TIMER" />
-        </intent>
-    </queries>
     <application
         android:label="Recipes"
         android:icon="@mipmap/ic_launcher"
