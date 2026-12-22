@@ -44,7 +44,9 @@ sleep 3; notes running; shot running-unlocked
 check "its channel is normal importance and makes no sound" \
   'grep -qE "mId=.running-timers.*mImportance=3.*mSound=null" "$OUT/notifications-running.txt"'
 check "the countdown is posted on that channel" 'grep -A40 "pkg=$PKG" "$OUT/notifications-running.txt" | grep -q "channel=running-timers"'
-promoted() { local f; for f in $(grep -A40 "pkg=$PKG" "$OUT/notifications-$1.txt" | grep -oE "flags=0x[0-9a-fA-F]+" | cut -d= -f2); do (( f & 0x40000 )) && return 0; done; return 1; }
+promoted() {   # flags print as names on API 36 (…|PROMOTED_ONGOING|…), as hex on some builds (0x40000)
+  local f; grep -A40 "pkg=$PKG" "$OUT/notifications-$1.txt" | grep -qE "flags=[^ ]*PROMOTED_ONGOING" && return 0
+  for f in $(grep -A40 "pkg=$PKG" "$OUT/notifications-$1.txt" | grep -oE "flags=0x[0-9a-fA-F]+" | cut -d= -f2); do (( f & 0x40000 )) && return 0; done; return 1; }
 check "Android 16 shows it as a Live Update (FLAG_PROMOTED_ONGOING: chip and top of the lock screen)" 'promoted running'
 check "the timer bar on the page lists it" '[ "$(js "JSON.parse(RecipesApp.timers()).length")" = 1 ]'
 
