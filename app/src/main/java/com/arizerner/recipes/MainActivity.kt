@@ -11,6 +11,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.view.WindowManager
 import android.webkit.JavascriptInterface
+import org.json.JSONArray
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -89,29 +90,41 @@ class MainActivity : ComponentActivity() {
     private fun fromOurSite(): Boolean = ours(Uri.parse(web.url ?: ""))
 
     inner class Bridge {
-        /** Start one of the app's own timers (Timers.kt). Returns true so the page doesn't run its own. */
+        /** Start a timer: in Ari's Alarm app when it takes timers (AlarmTimers.kt), else the app's own (Timers.kt).
+         *  Returns true so the page doesn't run its own. */
         @JavascriptInterface
         fun setTimer(seconds: Int, label: String): Boolean {
             if (seconds !in 1..86399) return false
             runOnUiThread {
                 if (!fromOurSite()) return@runOnUiThread
                 askNotifications()
-                Timers.start(this@MainActivity, seconds, label.take(140))
+                val l = label.take(140)
+                val inAlarm = AlarmTimers.start(this@MainActivity, seconds, l, web.url?.takeIf { ours(Uri.parse(it)) }) != null
+                if (!inAlarm) Timers.start(this@MainActivity, seconds, l)
                 Toast.makeText(this@MainActivity, "⏱ ${label.substringBefore(" · ").take(50)}: started", Toast.LENGTH_SHORT).show()
             }
             return true
         }
 
-        /** The running timers, as JSON, for the page's timer bar. */
+        /** The running timers, as JSON, for the page's timer bar: the app's own (until they finish) plus Alarm's. */
         @JavascriptInterface
-        fun timers(): String = Timers.json(this@MainActivity)
+        fun timers(): String {
+            val own = JSONArray(Timers.json(this@MainActivity))
+            val alarm = AlarmTimers.json(this@MainActivity) ?: return own.toString()
+            for (i in 0 until alarm.length()) own.put(alarm.get(i))
+            return own.toString()
+        }
 
-        /** pause | resume | add | cancel | stop */
+        /** pause | resume | add | cancel | stop, on one of the app's own timers or else one of Alarm's. */
         @JavascriptInterface
         fun timerAction(id: String, action: String) {
-            val n = id.toLongOrNull() ?: return
             if (action !in setOf("pause", "resume", "add", "cancel", "stop")) return
-            runOnUiThread { if (fromOurSite()) Timers.act(this@MainActivity, n, action) }
+            runOnUiThread {
+                if (!fromOurSite()) return@runOnUiThread
+                val n = id.toLongOrNull()
+                if (n != null && Timers.all(this@MainActivity).any { it.id == n }) Timers.act(this@MainActivity, n, action)
+                else AlarmTimers.act(this@MainActivity, id, action)
+            }
         }
 
         /** Open Android's share sheet (which has Copy) for a link on our own site. */
