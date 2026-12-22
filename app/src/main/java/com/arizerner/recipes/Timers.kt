@@ -149,14 +149,14 @@ object Timers {
             .setSubText(t.label.substringAfter(" · ", "").ifBlank { null })
             .setOngoing(true).setOnlyAlertOnce(true).setSilent(true).setCategory(NotificationCompat.CATEGORY_STOPWATCH)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setContentIntent(openPI(c, 2))
-            // Android 16+: ask to show as a Live Update (status-bar chip, top of the lock screen), like Clock's timers.
-            .addExtras(android.os.Bundle().apply { putBoolean("android.requestPromotedOngoing", true) })
+            // Android 16+: a Live Update (status-bar chip with the countdown, top of the lock screen), like Clock's timers.
+            .setRequestPromotedOngoing(true)
             .setSortKey(t.id.toString())
         if (t.state == "run") {
             b.setUsesChronometer(true).setChronometerCountDown(true).setWhen(t.endAt).setShowWhen(true)
                 .addAction(0, "Pause", actionPI(c, t, "pause"))
         } else {
-            b.setContentText("Paused · " + fmt(t.left) + " left").setShowWhen(false)
+            b.setContentText("Paused · " + fmt(t.left) + " left").setShowWhen(false).setShortCriticalText(fmt(t.left))
                 .addAction(0, "Resume", actionPI(c, t, "resume"))
         }
         b.addAction(0, "+1 min", actionPI(c, t, "add")).addAction(0, "Cancel", actionPI(c, t, "cancel"))

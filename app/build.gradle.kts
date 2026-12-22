@@ -4,11 +4,11 @@ plugins {
 }
 android {
     namespace = "com.arizerner.recipes"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig {
         applicationId = "com.arizerner.recipes"
         minSdk = 29
-        targetSdk = 35
+        targetSdk = 36
         versionCode = (System.getenv("VERSION_CODE") ?: "1").toInt()
         versionName = System.getenv("VERSION_NAME") ?: "0.1"
     }
@@ -22,7 +22,7 @@ android {
     kotlinOptions { jvmTarget = "17" }
 }
 dependencies {
-    implementation("androidx.core:core-ktx:1.13.1")
+    implementation("androidx.core:core-ktx:1.17.0")
     implementation("androidx.activity:activity-ktx:1.9.3")
     implementation("androidx.webkit:webkit:1.12.1")
 }
