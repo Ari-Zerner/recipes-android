@@ -7,6 +7,7 @@ import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.media.RingtoneManager
+import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -14,6 +15,8 @@ import android.os.Looper
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.provider.Settings
+import android.util.Log
 import androidx.core.app.NotificationManagerCompat
 
 /**
@@ -58,21 +61,43 @@ class RingService : Service() {
 
     private fun all(@Suppress("UNUSED_PARAMETER") n: Int) {
         if (player == null) {
-            val uri = RingtoneManager.getActualDefaultRingtoneUri(this, RingtoneManager.TYPE_ALARM)
-                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-            player = try {
-                MediaPlayer().apply {
-                    setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
-                    setDataSource(this@RingService, uri); isLooping = true; prepare(); start()
-                }
-            } catch (_: Exception) { null }
+            player = startPlayer()
             vib = if (Build.VERSION.SDK_INT >= 31) getSystemService(VibratorManager::class.java).defaultVibrator
                   else @Suppress("DEPRECATION") getSystemService(Vibrator::class.java)
             vib?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 600, 400, 600, 1400), 0))
             h.postDelayed(timeout, 10 * 60 * 1000L)
         }
+    }
+
+    /**
+     * The alarm sound, trying sources until one plays. The settings provider's cached copy of the alarm tone comes first:
+     * any app may read it, while the tone's own media URI (a custom alarm sound especially) can need storage permission
+     * and throw, leaving only the vibration. Then the other system tones, then the app's own beep, so a timer
+     * always makes a sound.
+     */
+    private fun startPlayer(): MediaPlayer? {
+        val sources = listOfNotNull(
+            Settings.System.DEFAULT_ALARM_ALERT_URI,
+            RingtoneManager.getActualDefaultRingtoneUri(this, RingtoneManager.TYPE_ALARM),
+            Settings.System.DEFAULT_NOTIFICATION_URI,
+            Settings.System.DEFAULT_RINGTONE_URI,
+            Uri.parse("android.resource://$packageName/${R.raw.timer_beep}"),
+        )
+        for (uri in sources) {
+            val mp = MediaPlayer()
+            try {
+                mp.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                mp.setDataSource(this, uri); mp.isLooping = true; mp.prepare()
+                if (mp.duration <= 0) throw IllegalStateException("empty tone")   // "None" chosen as the alarm sound
+                mp.start()
+                return mp
+            } catch (e: Exception) {
+                Log.w("RingService", "alarm source $uri failed: $e")
+                try { mp.release() } catch (_: Exception) { }
+            }
+        }
+        return null
     }
 
     private fun quiet() {

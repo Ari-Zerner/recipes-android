@@ -169,12 +169,18 @@ object Timers {
     fun ringNote(c: Context, t: T): android.app.Notification {
         channels(c)
         return NotificationCompat.Builder(c, RING_CH).setSmallIcon(R.drawable.ic_timer).setContentTitle("⏱ " + t.label.substringBefore(" · "))
-            .setContentText("Time's up" + t.label.substringAfter(" · ", "").let { if (it.isBlank()) "" else " · $it" }).setCategory(NotificationCompat.CATEGORY_ALARM).setPriority(NotificationCompat.PRIORITY_MAX)
+            .setContentText("Time's up" + t.label.substringAfter(" · ", "").let { if (it.isBlank()) "" else " · $it" } + mutedNote(c)).setCategory(NotificationCompat.CATEGORY_ALARM).setPriority(NotificationCompat.PRIORITY_MAX)
             .setOngoing(true).setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setContentIntent(openPI(c, 3))
             .setFullScreenIntent(openPI(c, 4), true)
             .setUsesChronometer(true).setWhen(t.endAt)   // counts up: how long ago it went off
             .addAction(0, "Stop", actionPI(c, t, "stop")).addAction(0, "+1 min", actionPI(c, t, "add"))
             .build()
+    }
+
+    /** Says so when the phone's alarm volume is all the way down, since then a timer can only vibrate. */
+    private fun mutedNote(c: Context): String {
+        val am = c.getSystemService(android.media.AudioManager::class.java) ?: return ""
+        return if (am.getStreamVolume(android.media.AudioManager.STREAM_ALARM) == 0) " · alarm volume is off" else ""
     }
 
     /** The ringing notification has its own id, so it never collides with the countdown one. */
