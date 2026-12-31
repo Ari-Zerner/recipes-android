@@ -73,7 +73,9 @@ echo "== ringing makes a sound"
 APPUID=$(adb shell cmd package list packages -U $PKG | grep -oE "uid:[0-9]+" | head -1 | cut -d: -f2)
 ringing() { adb shell dumpsys audio | grep "u/pid:$APPUID/" | grep "state:started" | grep -q "USAGE_ALARM"; }
 ring_test() {   # $1: what's being tested; starts a 2 s timer, checks the alarm player is playing, stops it
-  js 'RecipesApp.setTimer(2, "Bake · Test, step 1")' >/dev/null; sleep 6; AUD="$OUT/audio-$2.txt"; adb shell dumpsys audio > "$AUD"
+  check "the bridge starts a 2-second timer ($2)" '[ "$(js "RecipesApp.setTimer(2, \"Bake · Test, step 1\")")" = true ]'
+  AUD="$OUT/audio-$2.txt"
+  for _ in $(seq 20); do sleep 1; adb shell dumpsys audio > "$AUD"; grep "u/pid:$APPUID/" "$AUD" | grep "state:started" | grep -q USAGE_ALARM && break; done
   check "$1" 'grep "u/pid:$APPUID/" "$AUD" | grep "state:started" | grep -q "USAGE_ALARM"'
   ID=$(js 'JSON.parse(RecipesApp.timers())[0].id' | tr -d '"'); js "RecipesApp.timerAction(\"$ID\", \"stop\")" >/dev/null; sleep 2
   check "stop silences it" '! ringing'
