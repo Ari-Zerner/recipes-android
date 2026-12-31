@@ -70,7 +70,7 @@ js "RecipesApp.timerAction(\"$ID\", \"cancel\")" >/dev/null; sleep 2
 check "cancel removes its notification" '! adb shell dumpsys notification --noredact | grep -A40 "pkg=$PKG" | grep -q "channel=running-timers"'
 
 echo "== ringing makes a sound"
-APPUID=$(adb shell dumpsys package $PKG | grep -m1 -oE "userId=[0-9]+" | cut -d= -f2)
+APPUID=$(adb shell cmd package list packages -U $PKG | grep -oE "uid:[0-9]+" | head -1 | cut -d: -f2)
 ringing() { adb shell dumpsys audio | grep "u/pid:$APPUID/" | grep "state:started" | grep -q "USAGE_ALARM"; }
 ring_test() {   # $1: what's being tested; starts a 2 s timer, checks the alarm player is playing, stops it
   js 'RecipesApp.setTimer(2, "Bake · Test, step 1")' >/dev/null; sleep 6; adb shell dumpsys audio > "$OUT/audio-$2.txt"
