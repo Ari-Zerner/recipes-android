@@ -69,5 +69,21 @@ check "a paused timer is still a Live Update" 'promoted paused'
 js "RecipesApp.timerAction(\"$ID\", \"cancel\")" >/dev/null; sleep 2
 check "cancel removes its notification" '! adb shell dumpsys notification --noredact | grep -A40 "pkg=$PKG" | grep -q "channel=running-timers"'
 
+echo "== ringing makes a sound"
+APPUID=$(adb shell dumpsys package $PKG | grep -m1 -oE "userId=[0-9]+" | cut -d= -f2)
+ringing() { adb shell dumpsys audio | grep "u/pid:$APPUID/" | grep "state:started" | grep -q "USAGE_ALARM"; }
+ring_test() {   # $1: what's being tested; starts a 2 s timer, checks the alarm player is playing, stops it
+  js 'RecipesApp.setTimer(2, "Bake · Test, step 1")' >/dev/null; sleep 6; adb shell dumpsys audio > "$OUT/audio-$2.txt"
+  check "$1" 'grep "u/pid:$APPUID/" "$OUT/audio-$2.txt" | grep "state:started" | grep -q "USAGE_ALARM"'
+  ID=$(js 'JSON.parse(RecipesApp.timers())[0].id' | tr -d '"'); js "RecipesApp.timerAction(\"$ID\", \"stop\")" >/dev/null; sleep 2
+  check "stop silences it" '! ringing'
+}
+adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 2
+ring_test "a finished timer plays the alarm sound" default
+OLD_ALERT=$(adb shell settings get system alarm_alert | tr -d '\r')
+adb shell settings put system alarm_alert content://media/external/audio/media/999999   # an alarm tone the app can't open
+ring_test "an unreadable alarm tone still rings (falls back)" broken
+adb shell settings put system alarm_alert "$OLD_ALERT"
+
 adb shell settings put secure lock_screen_show_silent_notifications 1
 echo "$FAILS failed"; exit $FAILS
